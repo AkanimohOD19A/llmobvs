@@ -1,0 +1,30 @@
+# Phase 6: ALSO send every trace to Arize Phoenix. Optional override on top of docker-compose.yml:
+#   docker compose -f docker-compose.yml -f docker-compose.phoenix.yml up -d
+# ClickHouse + Grafana keep working exactly as before; Phoenix is a second destination.
+services:
+  phoenix:
+    # Phoenix 15.10+ converts OTel GenAI (gen_ai.*) attributes to OpenInference at ingest.
+    # `latest` is used because I could not verify a version tag; pin it after the first run
+    # (docker compose images) so the write-up records which version you tested.
+    image: arizephoenix/phoenix:latest
+    environment:
+      PHOENIX_WORKING_DIR: /mnt/data      # SQLite file lives here (default storage)
+    volumes:
+      - phoenix-data:/mnt/data
+    ports:
+      - "127.0.0.1:6006:6006"             # UI + OTLP HTTP (/v1/traces). gRPC 4317 stays internal.
+    mem_limit: 768m
+
+  otel-collector:
+    # Two --config flags are merged by the Collector; the second only adds the Phoenix exporter.
+    command:
+      - --config=/etc/otelcol/config.yaml
+      - --config=/etc/otelcol/phoenix.yaml
+    volumes:
+      - ./collector/phoenix.yaml:/etc/otelcol/phoenix.yaml:ro
+    depends_on:
+      phoenix:
+        condition: service_started
+
+volumes:
+  phoenix-data:

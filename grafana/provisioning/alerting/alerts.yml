@@ -21,7 +21,7 @@ policies:
 groups:
   - orgId: 1
     name: llm-quality-and-cost
-    folder: LLM Alerts
+    folder: LLM Alerts   # must differ from the dashboard title, or Grafana rejects the folder
     interval: 1m
     rules:
       # 1. Quality: the latest eval run scores below 0.6 (baseline is ~0.8).

@@ -4,7 +4,7 @@ Lean, zero-cost build. Phase 1 is stdlib-only (pytest for tests).
 
 ## Run
 
-    python -m pytest -q      # 39 tests (Windows: use python, not python3)
+    python -m pytest -q      # 43 tests (Windows: use python, not python3)
     python demo.py           # Phase 1: hand-built spans -> traces.jsonl + Prometheus text
     python demo_otel.py      # Phase 2: same traffic through the real OTel SDK
 
@@ -78,6 +78,16 @@ Fix it: `python -m evals.runner` (good prompt) and the alert resolves on the nex
 Ship the bad prompt through the nightly service instead: `PROMPT_VERSION=v2_bad docker compose up -d eval-nightly`.
 Answer previews are opt-in (`LLM_LOG_CONTENT=1`) because prompts and answers can hold user data.
 
+## Phase 6: the same traces in Phoenix
+
+    docker compose -f docker-compose.yml -f docker-compose.phoenix.yml up -d
+    python -m traffic.generate --n 100
+    bash scripts/footprint.sh                  # numbers for the write-up
+
+Open Phoenix on port 6006 (same port-forward trick as Grafana: `echo http://localhost:6006`, then Ctrl+click).
+Then fill in the measured table in docs/tradeoffs.md. Known gaps to test are listed there
+(provider name, no message content, cost attribute).
+
 ## Things to poke at (this is how you learn it)
 
 1. Open traces.jsonl. Find one trace_id; list its 4 spans and follow parent_span_id.
@@ -92,6 +102,6 @@ Answer previews are opt-in (`LLM_LOG_CONTENT=1`) because prompts and answers can
 - [x] Phase 3 (files written; first live run is yours): Collector -> ClickHouse -> Grafana via docker compose
 - [x] Phase 4: fixture eval harness -> eval_scores table
 - [x] Phase 5 (files written; first live run is yours): seeded generator + break-it demo + alerts
-- [ ] Phase 6: Langfuse/Phoenix comparison write-up
+- [~] Phase 6: Phoenix wiring done (untested live); docs/tradeoffs.md needs your measurements
 
 GenAI semantic conventions are still "development" status; re-check attribute names upstream before relying on them.

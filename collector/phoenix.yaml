@@ -1,0 +1,16 @@
+# Merged on top of otel-collector.yaml when the Phoenix override is used.
+# NOTE: when configs are merged, lists are REPLACED, not appended, so the full
+# exporter list is restated here. Receivers and processors are inherited from the base file.
+exporters:
+  otlphttp/phoenix:
+    endpoint: http://phoenix:6006        # exporter appends /v1/traces
+    tls:
+      insecure: true
+    retry_on_failure:
+      enabled: true
+      max_elapsed_time: 60s              # a slow or down Phoenix must not back up ClickHouse
+
+service:
+  pipelines:
+    traces:
+      exporters: [clickhouse, debug, otlphttp/phoenix]
