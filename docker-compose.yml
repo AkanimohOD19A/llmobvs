@@ -67,11 +67,12 @@ services:
     mem_limit: 64m
 
   # One-shot seeder: 7 nights of eval history + 24h of backfilled traffic, so the board
-  # is full minutes after `docker compose up`. Re-run any time: docker compose run --rm seed
+  # is full minutes after `docker compose up`. Idempotent: skips if eval_scores already has
+  # rows. Force a re-seed: docker compose run --rm seed python -m traffic.seed --force
   seed:
     build: .
     image: llmobvs-app
-    command: ["sh", "-c", "sleep 10 && python -m evals.runner --history 7 && python -m traffic.generate --backfill-hours 24 --n 600 --sleep 0"]
+    command: ["python", "-m", "traffic.seed"]
     environment: &appenv
       OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
       CLICKHOUSE_URL: http://clickhouse:8123

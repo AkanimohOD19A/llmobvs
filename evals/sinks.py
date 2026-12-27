@@ -50,3 +50,14 @@ class ClickHouseSink:
         except urllib.error.HTTPError as exc:
             detail = exc.read().decode("utf-8", "replace")[:300]
             raise RuntimeError(f"ClickHouse insert failed ({exc.code}): {detail}") from exc
+
+    def query(self, sql: str) -> str:
+        """Run a read query over HTTP and return the raw text result."""
+        qs = urllib.parse.urlencode({"user": self.user, "password": self.password})
+        req = urllib.request.Request(f"{self.url}/?{qs}", data=sql.encode("utf-8"), method="POST")
+        try:
+            with urllib.request.urlopen(req, timeout=10) as resp:
+                return resp.read().decode("utf-8").strip()
+        except urllib.error.HTTPError as exc:
+            detail = exc.read().decode("utf-8", "replace")[:300]
+            raise RuntimeError(f"ClickHouse query failed ({exc.code}): {detail}") from exc

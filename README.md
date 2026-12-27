@@ -4,7 +4,7 @@ Lean, zero-cost build. Phase 1 is stdlib-only (pytest for tests).
 
 ## Run
 
-    python -m pytest -q      # 33 tests (Windows: use python, not python3)
+    python -m pytest -q      # 39 tests (Windows: use python, not python3)
     python demo.py           # Phase 1: hand-built spans -> traces.jsonl + Prometheus text
     python demo_otel.py      # Phase 2: same traffic through the real OTel SDK
 
@@ -63,6 +63,15 @@ The break-it demo (a deliberately worse prompt):
 2. Alerting > Alert rules > "Eval score dropped" goes Firing; the webhook lands in alert-sink.
 3. The bottom table joins each failed task to its trace: the generation span shows
    `app.prompt_version = v2_bad`, a much smaller answer, and the answer preview.
+
+Troubleshooting:
+- Grafana reads provisioning files only at startup. After pulling new files run
+  `docker compose up -d --build` (or `docker compose restart grafana`) and check
+  `docker compose logs grafana 2>&1 | grep -i "provisioning.alerting"`.
+- A codespace stops when idle and its containers stop with it. Wake everything with `docker compose up -d`.
+  The seeder and nightly loop are safe to re-run: they skip if data/recent runs already exist.
+- Browser shows "HTTP ERROR 401" on the Grafana URL: that is Codespaces port auth, not Grafana.
+  Open it from the VS Code Ports tab (globe icon) while signed in to GitHub.
 
 Cost drift: `bash scripts/cost_spike.sh` (16x pricier model) fires "Cost drifted above baseline".
 Fix it: `python -m evals.runner` (good prompt) and the alert resolves on the next evaluation.
