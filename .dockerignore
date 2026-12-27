@@ -1,0 +1,11 @@
+.git
+.venv
+.idea
+__pycache__
+.pytest_cache
+tests
+grafana
+clickhouse
+collector
+traces.jsonl
+eval_scores.jsonl

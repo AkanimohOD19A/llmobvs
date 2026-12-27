@@ -63,6 +63,19 @@ SELECT max(ts) AS time, avg(score) AS avg_score
 FROM otel.eval_scores
 WHERE $__timeFilter(ts)
 GROUP BY run_id ORDER BY time""", desc="Empty until the Phase 4 eval runner writes eval_scores."),
+    panel(6, "Failing eval tasks: trace evidence (what broke)", 0, 24, 24, 9, """
+SELECT e.ts AS ts, e.prompt_version AS eval_prompt, e.task_id AS task, e.score AS score,
+       t.SpanAttributes['app.prompt_version']        AS span_prompt,
+       t.SpanAttributes['gen_ai.usage.output_tokens'] AS output_tokens,
+       t.SpanAttributes['app.answer_chars']          AS answer_chars,
+       t.SpanAttributes['app.answer_preview']        AS answer_preview,
+       e.trace_id AS trace_id
+FROM otel.eval_scores AS e
+LEFT JOIN otel.otel_traces AS t ON t.TraceId = e.trace_id AND t.SpanName LIKE 'chat %'
+WHERE $__timeFilter(e.ts) AND e.passed = 0
+ORDER BY e.ts DESC LIMIT 50""", kind="table", table=True,
+          desc="Each failed eval task joined to its generation span. Compare the prompt version, "
+               "output size and answer preview against a passing run. Needs LLM_LOG_CONTENT=1 for previews."),
 ]
 
 dashboard = {

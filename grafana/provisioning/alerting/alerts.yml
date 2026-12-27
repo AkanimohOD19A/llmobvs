@@ -1,0 +1,118 @@
+apiVersion: 1
+
+contactPoints:
+  - orgId: 1
+    name: demo-webhook
+    receivers:
+      - uid: demo-webhook
+        type: webhook
+        settings:
+          url: http://alert-sink:8080/
+          httpMethod: POST
+
+policies:
+  - orgId: 1
+    receiver: demo-webhook
+    group_by: ["alertname"]
+    group_wait: 10s
+    group_interval: 1m
+    repeat_interval: 4h
+
+groups:
+  - orgId: 1
+    name: llm-quality-and-cost
+    folder: LLM Observability
+    interval: 1m
+    rules:
+      # 1. Quality: the latest eval run scores below 0.6 (baseline is ~0.8).
+      - uid: eval-score-drop
+        title: Eval score dropped
+        condition: C
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        labels:
+          severity: page
+        annotations:
+          summary: Latest eval run scored below 0.6 (baseline ~0.8). Check the failing-task table on the board.
+        data:
+          - refId: A
+            relativeTimeRange: { from: 86400, to: 0 }
+            datasourceUid: clickhouse-otel
+            model:
+              refId: A
+              editorType: sql
+              queryType: timeseries
+              format: 0
+              datasource: { type: grafana-clickhouse-datasource, uid: clickhouse-otel }
+              rawSql: >-
+                SELECT max(ts) AS time, avg(score) AS avg_score
+                FROM otel.eval_scores
+                WHERE ts >= now() - INTERVAL 1 DAY
+                GROUP BY run_id ORDER BY time
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: reduce
+              expression: A
+              reducer: last
+              datasource: { type: __expr__, uid: __expr__ }
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator: { type: lt, params: [0.6] }
+              datasource: { type: __expr__, uid: __expr__ }
+
+      # 2. Cost: spend in the last 15 minutes is more than 2x the average 15-minute
+      #    bucket of the previous 23h45m (95 buckets).
+      - uid: cost-drift
+        title: Cost drifted above baseline
+        condition: C
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        labels:
+          severity: ticket
+        annotations:
+          summary: Spend in the last 15 minutes is over 2x the 24h baseline. Check the cost panel by tenant and feature.
+        data:
+          - refId: A
+            relativeTimeRange: { from: 86400, to: 0 }
+            datasourceUid: clickhouse-otel
+            model:
+              refId: A
+              editorType: sql
+              queryType: timeseries
+              format: 0
+              datasource: { type: grafana-clickhouse-datasource, uid: clickhouse-otel }
+              rawSql: >-
+                SELECT now() AS time,
+                  sumIf(c, ts >= now() - INTERVAL 15 MINUTE)
+                  / greatest(sumIf(c, ts < now() - INTERVAL 15 MINUTE) / 95, 0.000000001) AS cost_ratio
+                FROM (
+                  SELECT Timestamp AS ts, toFloat64OrZero(SpanAttributes['app.cost_usd']) AS c
+                  FROM otel.otel_traces
+                  WHERE SpanName LIKE 'chat %' AND Timestamp >= now() - INTERVAL 24 HOUR
+                )
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: reduce
+              expression: A
+              reducer: last
+              datasource: { type: __expr__, uid: __expr__ }
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator: { type: gt, params: [2] }
+              datasource: { type: __expr__, uid: __expr__ }

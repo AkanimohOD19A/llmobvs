@@ -11,6 +11,7 @@ Export target is chosen by environment, so the same code works locally and in Do
 from __future__ import annotations
 
 import os
+import time
 from contextlib import contextmanager
 from typing import Any, Iterator
 
@@ -23,7 +24,7 @@ from opentelemetry.sdk.trace.export import (
     SpanExporter,
     SpanProcessor,
 )
-from opentelemetry.trace import StatusCode
+from opentelemetry.trace import Status, StatusCode
 
 from telemetry.metrics import metrics_hook
 
@@ -86,22 +87,32 @@ def setup_tracing(
 
 
 class OtelTracer:
-    def __init__(self, provider: TracerProvider):
+    def __init__(self, provider: TracerProvider, time_offset_ns: int = 0):
         self.provider = provider
+        # Backfill: stamp spans this many ns in the past (durations are unchanged).
+        self.time_offset_ns = time_offset_ns
         # Use the provider's own tracer: no global state, easy to test.
         self._tracer = provider.get_tracer("llm-observability", "0.2.0")
 
     @contextmanager
     def start_span(self, name: str, **attrs: Any) -> Iterator[SpanHandle]:
         clean = {k.replace("__", "."): v for k, v in attrs.items()}
-        # The SDK records the exception and sets ERROR status itself on exit.
-        with self._tracer.start_as_current_span(name, attributes=clean) as sdk_span:
-            handle = SpanHandle(sdk_span)
+        # Manual lifecycle (instead of start_as_current_span) so start/end times can be
+        # shifted for backfill. We record the exception and set ERROR status ourselves.
+        sdk_span = self._tracer.start_span(
+            name, attributes=clean, start_time=time.time_ns() - self.time_offset_ns)
+        handle = SpanHandle(sdk_span)
+        with trace.use_span(sdk_span, end_on_exit=False, record_exception=False,
+                            set_status_on_exception=False):
             try:
                 yield handle
             except Exception as exc:
                 sdk_span.set_attribute("error.type", type(exc).__name__)
+                sdk_span.record_exception(exc)
+                sdk_span.set_status(Status(StatusCode.ERROR, str(exc)))
                 raise
+            finally:
+                sdk_span.end(end_time=time.time_ns() - self.time_offset_ns)
 
     @contextmanager
     def genai_chat_span(self, *, provider: str, model: str, tenant_id: str,

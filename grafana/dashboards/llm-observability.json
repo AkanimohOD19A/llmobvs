@@ -183,6 +183,39 @@
           "rawSql": "SELECT max(ts) AS time, avg(score) AS avg_score\nFROM otel.eval_scores\nWHERE $__timeFilter(ts)\nGROUP BY run_id ORDER BY time"
         }
       ]
+    },
+    {
+      "id": 6,
+      "type": "table",
+      "title": "Failing eval tasks: trace evidence (what broke)",
+      "description": "Each failed eval task joined to its generation span. Compare the prompt version, output size and answer preview against a passing run. Needs LLM_LOG_CONTENT=1 for previews.",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickhouse-otel"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 24,
+        "w": 24,
+        "h": 9
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "clickhouse-otel"
+          },
+          "refId": "A",
+          "editorType": "sql",
+          "queryType": "table",
+          "format": 1,
+          "rawSql": "SELECT e.ts AS ts, e.prompt_version AS eval_prompt, e.task_id AS task, e.score AS score,\n       t.SpanAttributes['app.prompt_version']        AS span_prompt,\n       t.SpanAttributes['gen_ai.usage.output_tokens'] AS output_tokens,\n       t.SpanAttributes['app.answer_chars']          AS answer_chars,\n       t.SpanAttributes['app.answer_preview']        AS answer_preview,\n       e.trace_id AS trace_id\nFROM otel.eval_scores AS e\nLEFT JOIN otel.otel_traces AS t ON t.TraceId = e.trace_id AND t.SpanName LIKE 'chat %'\nWHERE $__timeFilter(e.ts) AND e.passed = 0\nORDER BY e.ts DESC LIMIT 50"
+        }
+      ]
     }
   ]
 }

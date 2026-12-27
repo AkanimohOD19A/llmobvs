@@ -54,7 +54,50 @@ services:
     depends_on:
       clickhouse:
         condition: service_healthy
+      alert-sink:
+        condition: service_started
     mem_limit: 512m
+
+  # Receives Grafana alert webhooks and prints them: `docker compose logs alert-sink`.
+  alert-sink:
+    image: python:3.11-slim
+    command: ["python", "-u", "/app/sink.py"]
+    volumes:
+      - ./alert_sink/sink.py:/app/sink.py:ro
+    mem_limit: 64m
+
+  # One-shot seeder: 7 nights of eval history + 24h of backfilled traffic, so the board
+  # is full minutes after `docker compose up`. Re-run any time: docker compose run --rm seed
+  seed:
+    build: .
+    image: llmobvs-app
+    command: ["sh", "-c", "sleep 10 && python -m evals.runner --history 7 && python -m traffic.generate --backfill-hours 24 --n 600 --sleep 0"]
+    environment: &appenv
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+      CLICKHOUSE_URL: http://clickhouse:8123
+      LLM_LOG_CONTENT: "1"
+    depends_on:
+      clickhouse:
+        condition: service_healthy
+      otel-collector:
+        condition: service_started
+    restart: "no"
+    mem_limit: 256m
+
+  # Nightly eval loop. Ship a worse prompt with: PROMPT_VERSION=v2_bad docker compose up -d eval-nightly
+  eval-nightly:
+    build: .
+    image: llmobvs-app
+    command: ["python", "-m", "evals.loop"]
+    environment:
+      <<: *appenv
+      PROMPT_VERSION: ${PROMPT_VERSION:-v1}
+    depends_on:
+      clickhouse:
+        condition: service_healthy
+      otel-collector:
+        condition: service_started
+    mem_limit: 128m
 
 volumes:
   ch-data:

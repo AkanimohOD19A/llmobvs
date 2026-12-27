@@ -29,7 +29,7 @@ def test_collector_listens_on_otlp_http_and_exports_to_clickhouse():
     assert "clickhouse" in c["service"]["pipelines"]["traces"]["exporters"]
 
 
-def test_compose_has_three_services_with_memory_limits():
+def test_compose_has_core_services_with_memory_limits():
     c = yaml.safe_load((ROOT / "docker-compose.yml").read_text())
-    assert set(c["services"]) == {"clickhouse", "otel-collector", "grafana"}
+    assert {"clickhouse", "otel-collector", "grafana"} <= set(c["services"])
     assert all("mem_limit" in s for s in c["services"].values())

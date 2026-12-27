@@ -5,6 +5,7 @@ answer quality, so Phase 5's "ship a worse prompt" demo works offline.
 """
 from __future__ import annotations
 
+import os
 import random
 import time
 
@@ -67,4 +68,8 @@ class RagApp:
                 record_usage(span, response_model=model, input_tokens=in_tok,
                              output_tokens=out_tok, finish_reason="stop",
                              cost_usd=cost_usd(model, in_tok, out_tok))
+                span.set_attr("app.answer_chars", len(answer))
+                # Prompts/answers can hold user data and bloat storage, so content is opt-in.
+                if os.getenv("LLM_LOG_CONTENT") == "1":
+                    span.set_attr("app.answer_preview", answer[:120])
             return answer

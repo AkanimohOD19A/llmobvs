@@ -4,7 +4,7 @@ Lean, zero-cost build. Phase 1 is stdlib-only (pytest for tests).
 
 ## Run
 
-    python -m pytest -q      # 26 tests (Windows: use python, not python3)
+    python -m pytest -q      # 33 tests (Windows: use python, not python3)
     python demo.py           # Phase 1: hand-built spans -> traces.jsonl + Prometheus text
     python demo_otel.py      # Phase 2: same traffic through the real OTel SDK
 
@@ -47,6 +47,28 @@ Fixtures live in evals/tasks/*.yaml. Three "hard" tasks fail even with the good 
 (topics the corpus does not cover), so the baseline sits below 100%.
 Each score row stores the trace_id of the run that produced it. Eval traffic is tagged tenant "eval".
 
+## Phase 5: one command, then break it
+
+    docker compose up -d --build     # stack + seeder: 24h of traffic and 7 nights of evals in ~2-5 min
+    docker compose logs -f seed      # watch it finish ("sent 600 requests over the past 24h")
+
+Fresh-clone test of the "five minutes" claim: `docker compose down -v` first (this wipes stored data).
+
+The break-it demo (a deliberately worse prompt):
+
+    bash scripts/break_it.sh
+    docker compose logs alert-sink   # ALERT FIRING: Eval score dropped ...
+
+1. Panel 5 (eval score) drops from ~0.8 to 0.0.
+2. Alerting > Alert rules > "Eval score dropped" goes Firing; the webhook lands in alert-sink.
+3. The bottom table joins each failed task to its trace: the generation span shows
+   `app.prompt_version = v2_bad`, a much smaller answer, and the answer preview.
+
+Cost drift: `bash scripts/cost_spike.sh` (16x pricier model) fires "Cost drifted above baseline".
+Fix it: `python -m evals.runner` (good prompt) and the alert resolves on the next evaluation.
+Ship the bad prompt through the nightly service instead: `PROMPT_VERSION=v2_bad docker compose up -d eval-nightly`.
+Answer previews are opt-in (`LLM_LOG_CONTENT=1`) because prompts and answers can hold user data.
+
 ## Things to poke at (this is how you learn it)
 
 1. Open traces.jsonl. Find one trace_id; list its 4 spans and follow parent_span_id.
@@ -60,7 +82,7 @@ Each score row stores the trace_id of the run that produced it. Eval traffic is 
 - [x] Phase 2: swap in opentelemetry-sdk (span_builder kept as the "under the hood" module)
 - [x] Phase 3 (files written; first live run is yours): Collector -> ClickHouse -> Grafana via docker compose
 - [x] Phase 4: fixture eval harness -> eval_scores table
-- [ ] Phase 5: seeded generator + break-it demo + alerts
+- [x] Phase 5 (files written; first live run is yours): seeded generator + break-it demo + alerts
 - [ ] Phase 6: Langfuse/Phoenix comparison write-up
 
 GenAI semantic conventions are still "development" status; re-check attribute names upstream before relying on them.
