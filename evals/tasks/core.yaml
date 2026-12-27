@@ -1,0 +1,68 @@
+# Fixture tasks the app SHOULD get right with a good prompt.
+- id: refund-timeline
+  input: How long do refunds take?
+  scorer: contains
+  expected: ["5 business days"]
+- id: refund-destination
+  input: Where does my refund go?
+  scorer: contains
+  expected: ["original payment method"]
+- id: refund-timeline-short
+  input: refund timeline please
+  scorer: contains
+  expected: ["business days"]
+- id: refund-other-card
+  input: Can I get a refund to a different card?
+  scorer: contains
+  expected: ["original payment method"]
+
+- id: limits-free
+  input: What are the daily limits on the free plan?
+  scorer: contains
+  expected: ["100 requests"]
+- id: limits-pro
+  input: What are the limits for Pro?
+  scorer: contains
+  expected: ["10,000"]
+- id: limits-regex
+  input: Tell me about request limits
+  scorer: regex
+  expected: '\d+ requests per day'
+- id: limits-plans
+  input: Do limits differ between plans?
+  scorer: contains
+  expected: ["Pro"]
+
+- id: security-rest
+  input: What security protects my data at rest?
+  scorer: contains
+  expected: ["AES-256"]
+- id: security-transit
+  input: What security do you use in transit?
+  scorer: contains
+  expected: ["TLS 1.3"]
+- id: security-encrypted
+  input: Is security encryption enabled?
+  scorer: contains
+  expected: ["encrypted"]
+- id: security-both
+  input: Which security standards apply?
+  scorer: contains
+  expected: ["AES-256", "TLS 1.3"]
+
+- id: support-contact
+  input: How do I contact support?
+  scorer: contains
+  expected: ["help@example.com"]
+- id: support-hours
+  input: Is support available at night?
+  scorer: contains
+  expected: ["24/7"]
+- id: support-channels
+  input: support channels?
+  scorer: contains
+  expected: ["chat", "email"]
+- id: support-email-owner
+  input: Who answers support emails?
+  scorer: contains
+  expected: ["help@example.com"]

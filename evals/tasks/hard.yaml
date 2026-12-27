@@ -1,0 +1,15 @@
+# Topics the corpus does NOT cover. The app falls back to the support doc, so these fail
+# even with the good prompt. That keeps the baseline realistic (below 100%) and shows
+# what a real eval set does: it finds gaps, not just regressions.
+- id: billing-address
+  input: Can I change my billing address?
+  scorer: contains
+  expected: ["billing"]
+- id: on-premise
+  input: Do you offer an on-premise deployment?
+  scorer: contains
+  expected: ["on-premise"]
+- id: delete-account
+  input: How do I delete my account?
+  scorer: contains
+  expected: ["delete"]

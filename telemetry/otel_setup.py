@@ -51,6 +51,11 @@ class SpanHandle:
         self._span = span
         self.attributes_written: dict[str, Any] = {}
 
+    @property
+    def trace_id(self) -> str:
+        """32-char hex, the same form ClickHouse stores in otel_traces.TraceId."""
+        return format(self._span.get_span_context().trace_id, "032x")
+
     def set(self, **attrs: Any) -> None:
         for k, v in attrs.items():
             self.set_attr(k.replace("__", "."), v)

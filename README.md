@@ -4,7 +4,7 @@ Lean, zero-cost build. Phase 1 is stdlib-only (pytest for tests).
 
 ## Run
 
-    python -m pytest -q      # 16 tests (Windows: use python, not python3)
+    python -m pytest -q      # 26 tests (Windows: use python, not python3)
     python demo.py           # Phase 1: hand-built spans -> traces.jsonl + Prometheus text
     python demo_otel.py      # Phase 2: same traffic through the real OTel SDK
 
@@ -31,10 +31,21 @@ Stop everything: `docker compose down` (add `-v` to also wipe stored data).
 ### No Docker on your PC? Use a GitHub Codespace
 
 1. Push this folder to a private GitHub repo (.gitignore already excludes .venv).
-2. Repo page > Code > Codespaces > Create codespace on main (the .devcontainer sets up Docker + Python).
+2. Repo page > Code > Codespaces > Create codespace on main (the default image already has Docker + Python; then `pip install -r requirements.txt`).
 3. In the codespace terminal run the Phase 3 commands above (use `curl`, not `curl.exe`, and `python`).
 4. Open the forwarded port 3000 (Ports tab). Keep it Private: Grafana runs with anonymous admin.
 5. Stop the codespace when you're done (it counts against your free monthly allowance).
+
+## Phase 4: eval harness (stack from Phase 3 must be up)
+
+    python -m evals.runner --history 7                 # seed a week of past nightly runs
+    python -m evals.runner                             # tonight's run with the good prompt (v1)
+    python -m evals.runner --prompt-version v2_bad     # the deliberately worse prompt
+    curl "http://localhost:8123/?user=otel&password=otel" --data-binary "SELECT run_id, prompt_version, round(avg(score),3) FROM otel.eval_scores GROUP BY run_id, prompt_version ORDER BY max(ts)"
+
+Fixtures live in evals/tasks/*.yaml. Three "hard" tasks fail even with the good prompt on purpose
+(topics the corpus does not cover), so the baseline sits below 100%.
+Each score row stores the trace_id of the run that produced it. Eval traffic is tagged tenant "eval".
 
 ## Things to poke at (this is how you learn it)
 
@@ -48,7 +59,7 @@ Stop everything: `docker compose down` (add `-v` to also wipe stored data).
 - [x] Phase 1: span builder + metrics from scratch
 - [x] Phase 2: swap in opentelemetry-sdk (span_builder kept as the "under the hood" module)
 - [x] Phase 3 (files written; first live run is yours): Collector -> ClickHouse -> Grafana via docker compose
-- [ ] Phase 4: fixture eval harness -> eval_scores table
+- [x] Phase 4: fixture eval harness -> eval_scores table
 - [ ] Phase 5: seeded generator + break-it demo + alerts
 - [ ] Phase 6: Langfuse/Phoenix comparison write-up
 
