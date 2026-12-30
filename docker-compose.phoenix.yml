@@ -9,6 +9,9 @@ services:
     image: arizephoenix/phoenix:latest
     environment:
       PHOENIX_WORKING_DIR: /mnt/data      # SQLite file lives here (default storage)
+      # The Docker image binds a non-loopback address, which turns auth ON by default and then
+      # requires an API key on trace ingestion. This is a localhost-only demo, so turn it off.
+      PHOENIX_ENABLE_AUTH: "false"
     volumes:
       - phoenix-data:/mnt/data
     ports:

@@ -19,14 +19,18 @@ def target(sql: str, table: bool = False) -> dict:
     }
 
 
-def panel(pid, title, x, y, w, h, sql, *, kind="timeseries", unit=None, table=False, desc=""):
+def panel(pid, title, x, y, w, h, sql, *, kind="timeseries", unit=None, table=False, desc="",
+          time_from=None):
     defaults = {"unit": unit} if unit else {}
-    return {
+    p = {
         "id": pid, "type": kind, "title": title, "description": desc, "datasource": DS,
         "gridPos": {"x": x, "y": y, "w": w, "h": h},
         "fieldConfig": {"defaults": defaults, "overrides": []},
         "targets": [target(sql, table)],
     }
+    if time_from:  # per-panel relative time override, independent of the dashboard range
+        p["timeFrom"] = time_from
+    return p
 
 
 panels = [
@@ -58,11 +62,12 @@ SELECT SpanAttributes['app.tenant_id'] AS tenant,
 FROM otel.otel_traces
 WHERE $__timeFilter(Timestamp) AND {CHAT}
 GROUP BY tenant, feature ORDER BY cost_usd DESC""", kind="table", table=True),
-    panel(5, "Nightly eval score (one point per run)", 0, 16, 24, 8, """
+    panel(5, "Nightly eval score, last 7 days (one point per run)", 0, 16, 24, 8, """
 SELECT max(ts) AS time, avg(score) AS avg_score
 FROM otel.eval_scores
 WHERE $__timeFilter(ts)
-GROUP BY run_id ORDER BY time""", desc="Empty until the Phase 4 eval runner writes eval_scores."),
+GROUP BY run_id ORDER BY time""", desc="Always shows 7 days, whatever the dashboard range. Empty until the eval runner writes eval_scores.",
+          time_from="7d"),
     panel(6, "Failing eval tasks: trace evidence (what broke)", 0, 24, 24, 9, """
 SELECT e.ts AS ts, e.prompt_version AS eval_prompt, e.task_id AS task, e.score AS score,
        t.SpanAttributes['app.prompt_version']        AS span_prompt,
@@ -81,7 +86,7 @@ ORDER BY e.ts DESC LIMIT 50""", kind="table", table=True,
 dashboard = {
     "uid": "llm-observability", "title": "LLM Observability", "schemaVersion": 39,
     "version": 1, "editable": True, "refresh": "10s", "timezone": "browser",
-    "time": {"from": "now-1h", "to": "now"}, "tags": ["llm", "otel"], "panels": panels,
+    "time": {"from": "now-24h", "to": "now"}, "tags": ["llm", "otel"], "panels": panels,
 }
 
 out = pathlib.Path(__file__).parent / "dashboards" / "llm-observability.json"

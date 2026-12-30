@@ -23,7 +23,7 @@ the board tells you something broke, the trace tool tells you why.
 | OTLP ingest | HTTP on port 6006 at `/v1/traces`; gRPC on 4317 | HTTP only (JSON or protobuf) at `/api/public/otel`; gRPC not supported |
 | GenAI semconv | Since 15.10.0, `gen_ai.*` is converted to OpenInference at ingest, automatically. OpenInference values win if both are present | Maps `gen_ai.*` for input, output, model, usage, and cost (`gen_ai.usage.cost`), plus other conventions; its own `langfuse.*` attributes win |
 | Default storage | SQLite (`PHOENIX_SQL_DATABASE_URL`, working dir `PHOENIX_WORKING_DIR`), PostgreSQL supported | Not re-verified in this build. My understanding is a multi-service deployment (web, worker, Postgres, ClickHouse, Redis, object storage): check its self-hosting docs before quoting |
-| Auth to send traces | None needed for a local Phoenix | Secret key as a bearer token plus a project ID header, as documented when I read it. Re-check, since this has changed over versions |
+| Auth to send traces | The Docker image turns auth on by default (non-loopback bind), then trace ingestion needs an API key. Initial admin login `admin@localhost` / `admin`. The demo sets `PHOENIX_ENABLE_AUTH=false` | Secret key as a bearer token plus a project ID header, as documented when I read it. Re-check, since this has changed over versions |
 
 ## Gaps specific to THIS project's spans
 

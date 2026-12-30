@@ -7,7 +7,7 @@
   "refresh": "10s",
   "timezone": "browser",
   "time": {
-    "from": "now-1h",
+    "from": "now-24h",
     "to": "now"
   },
   "tags": [
@@ -154,8 +154,8 @@
     {
       "id": 5,
       "type": "timeseries",
-      "title": "Nightly eval score (one point per run)",
-      "description": "Empty until the Phase 4 eval runner writes eval_scores.",
+      "title": "Nightly eval score, last 7 days (one point per run)",
+      "description": "Always shows 7 days, whatever the dashboard range. Empty until the eval runner writes eval_scores.",
       "datasource": {
         "type": "grafana-clickhouse-datasource",
         "uid": "clickhouse-otel"
@@ -182,7 +182,8 @@
           "format": 0,
           "rawSql": "SELECT max(ts) AS time, avg(score) AS avg_score\nFROM otel.eval_scores\nWHERE $__timeFilter(ts)\nGROUP BY run_id ORDER BY time"
         }
-      ]
+      ],
+      "timeFrom": "7d"
     },
     {
       "id": 6,
